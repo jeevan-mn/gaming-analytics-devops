@@ -2,10 +2,6 @@
 pipeline {
     agent any
 
-    environment {
-        DISCORD_WEBHOOK = credentials('DISCORD_WEBHOOK')
-    }
-
     stages {
         stage('Checkout') {
             steps {
@@ -48,11 +44,15 @@ pipeline {
 
     post {
         success {
-            echo 'Automated pipeline completed successfully!'
+            echo 'Gaming Analytics pipeline completed successfully!'
         }
 
         failure {
-            echo 'Pipeline failed! Check the build console output.'
+            echo 'Pipeline failed! Check Jenkins Console Output.'
+        }
+
+        always {
+            echo 'Pipeline execution finished.'
         }
     }
 }
