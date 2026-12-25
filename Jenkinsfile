@@ -48,27 +48,11 @@ pipeline {
 
     post {
         success {
-            script {
-                bat '''
-                curl.exe -sS -H "Content-Type: application/json" ^
-                -X POST ^
-                -d "{\\"content\\":\\"BUILD #%BUILD_NUMBER% PASSED | Gaming Analytics pipeline completed successfully.\\"}" ^
-                "%DISCORD_WEBHOOK%"
-                '''
-                echo 'Automated pipeline completed successfully!'
-            }
+            echo 'Automated pipeline completed successfully!'
         }
 
         failure {
-            script {
-                echo 'Pipeline failed!'
-                bat '''
-                curl.exe -sS -H "Content-Type: application/json" ^
-                -X POST ^
-                -d "{\\"content\\":\\"BUILD #%BUILD_NUMBER% FAILED | Check Jenkins Console Output: %BUILD_URL%console\\"}" ^
-                "%DISCORD_WEBHOOK%"
-                '''
-            }
+            echo 'Pipeline failed! Check the build console output.'
         }
     }
 }
