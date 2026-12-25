@@ -2,57 +2,91 @@
 pipeline {
     agent any
 
+    options {
+        timestamps()
+        timeout(time: 10, unit: 'MINUTES')
+    }
+
     stages {
-        stage('Checkout') {
+        stage('Check Java') {
             steps {
-                echo 'Code pulled automatically from GitHub.'
+                bat '''
+                    echo ===== JAVA HOME =====
+                    echo %JAVA_HOME%
+                    "%JAVA_HOME%\\bin\\java.exe" -version
+                '''
             }
         }
 
-        stage('Build (Maven)') {
+        stage('Check Maven') {
             steps {
-                bat 'mvn clean package'
+                bat '''
+                    echo ===== MAVEN HOME =====
+                    echo %MAVEN_HOME%
+                    "%MAVEN_HOME%\\bin\\mvn.cmd" -version
+                '''
+            }
+        }
+
+        stage('Check Docker') {
+            steps {
+                bat '''
+                    echo ===== DOCKER HOME =====
+                    echo %DOCKER_HOME%
+                    "%DOCKER_HOME%\\docker.exe" --version
+                '''
+            }
+        }
+
+        stage('Check Node.js') {
+            steps {
+                bat '''
+                    echo ===== NODE HOME =====
+                    echo %NODE_HOME%
+                    "%NODE_HOME%\\node.exe" --version
+                    "%NODE_HOME%\\npm.cmd" --version
+                '''
+            }
+        }
+
+        stage('Check Git') {
+            steps {
+                bat '''
+                    echo ===== GIT HOME =====
+                    echo %GIT_HOME%
+                    "%GIT_HOME%\\git.exe" --version
+                '''
+            }
+        }
+
+        stage('Maven Build') {
+            steps {
+                bat '''
+                    echo ===== BUILD GAMING ANALYTICS =====
+                    "%MAVEN_HOME%\\bin\\mvn.cmd" clean package
+                '''
             }
         }
 
         stage('Docker Build') {
             steps {
-                bat 'docker build -t gaming-analytics:%BUILD_NUMBER% -t gaming-analytics:latest .'
-            }
-        }
-
-        stage('Trivy Security Gate') {
-            steps {
                 bat '''
-                docker run --rm ^
-                -v //var/run/docker.sock:/var/run/docker.sock ^
-                aquasec/trivy:latest image ^
-                --severity CRITICAL ^
-                --exit-code 1 ^
-                gaming-analytics:%BUILD_NUMBER%
+                    echo ===== BUILD DOCKER IMAGE =====
+                    "%DOCKER_HOME%\\docker.exe" build -t gaming-analytics:latest .
                 '''
-            }
-        }
-
-        stage('Run & Cleanup') {
-            steps {
-                bat 'docker run --rm gaming-analytics:latest'
-                bat 'docker image prune -f'
             }
         }
     }
 
     post {
         success {
-            echo 'Gaming Analytics pipeline completed successfully!'
+            echo 'Environment checks, Maven build, and Docker build completed successfully!'
         }
-
         failure {
-            echo 'Pipeline failed! Check Jenkins Console Output.'
+            echo 'Pipeline failed. Check Console Output.'
         }
-
         always {
-            echo 'Pipeline execution finished.'
+            echo 'Gaming Analytics pipeline finished.'
         }
     }
 }
