@@ -1,10 +1,9 @@
-
 pipeline {
     agent any
 
     options {
         timestamps()
-        timeout(time: 10, unit: 'MINUTES')
+        timeout(time: 20, unit: 'MINUTES')
     }
 
     stages {
@@ -76,11 +75,23 @@ pipeline {
                 '''
             }
         }
+
+        stage('Trivy Security Gate') {
+            steps {
+                bat '''
+                    echo ===== EXPORT DOCKER IMAGE =====
+                    "%DOCKER_HOME%\\docker.exe" save -o gaming-analytics.tar gaming-analytics:latest
+
+                    echo ===== RUN TRIVY SECURITY SCAN =====
+                    "%DOCKER_HOME%\\docker.exe" run --rm -v "%CD%:/work" aquasec/trivy:latest image --input /work/gaming-analytics.tar --severity CRITICAL --exit-code 1 --no-progress
+                '''
+            }
+        }
     }
 
     post {
         success {
-            echo 'Environment checks, Maven build, and Docker build completed successfully!'
+            echo 'Environment checks, Maven build, Docker build, and Trivy security scan completed successfully!'
         }
         failure {
             echo 'Pipeline failed. Check Console Output.'
