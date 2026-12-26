@@ -1,3 +1,4 @@
+
 package com.gaming;
 
 import java.io.IOException;
@@ -13,6 +14,9 @@ public class App {
 
     private static final double SUSPICIOUS_THRESHOLD = 15.0;
 
+    private static final HttpClient HTTP_CLIENT =
+            HttpClient.newHttpClient();
+
     public static void main(String[] args) {
 
         System.out.println("   ____                  _               ");
@@ -23,7 +27,9 @@ public class App {
         System.out.println("                                 |___/   ");
         System.out.println("  >> DEVSECOPS PIPELINE: VERIFIED & LIVE <<\n");
 
-        Path file = Path.of(args.length > 0 ? args[0] : "data/matches.csv");
+        Path file = Path.of(
+                args.length > 0 ? args[0] : "data/matches.csv"
+        );
 
         try {
             List<Player> players = readPlayers(file);
@@ -41,9 +47,14 @@ public class App {
             for (int i = 0; i < ranked.size(); i++) {
                 Player p = ranked.get(i);
 
-                System.out.printf("%d | %s | %.2f%% | %.2f | %.2f%n",
-                        i + 1, p.name, p.winRate(),
-                        p.killsPerMatch(), p.score());
+                System.out.printf(
+                        "%d | %s | %.2f%% | %.2f | %.2f%n",
+                        i + 1,
+                        p.name,
+                        p.winRate(),
+                        p.killsPerMatch(),
+                        p.score()
+                );
             }
 
             List<String> alerts = detectSuspiciousActivity(players);
@@ -61,11 +72,15 @@ public class App {
             if (webhook != null && !webhook.isBlank()) {
                 sendDiscord(webhook, createMessage(ranked, alerts));
             } else {
-                System.out.println("\nDiscord webhook not configured.");
+                System.out.println(
+                        "\nDiscord webhook not configured. " +
+                        "Set DISCORD_WEBHOOK_URL first."
+                );
             }
 
         } catch (Exception e) {
             System.out.println("Error: " + e.getMessage());
+            e.printStackTrace();
         }
     }
 
@@ -80,14 +95,17 @@ public class App {
 
             String line = lines.get(i).trim();
 
-            if (line.isEmpty() || line.toLowerCase().startsWith("player,")) {
+            if (line.isEmpty() ||
+                    line.toLowerCase().startsWith("player,")) {
                 continue;
             }
 
             String[] data = line.split(",", -1);
 
             if (data.length != 4) {
-                System.out.println("Invalid CSV format at line " + (i + 1));
+                System.out.println(
+                        "Invalid CSV format at line " + (i + 1)
+                );
                 continue;
             }
 
@@ -97,21 +115,33 @@ public class App {
                 int wins = Integer.parseInt(data[2].trim());
                 int kills = Integer.parseInt(data[3].trim());
 
-                if (name.isBlank() || matches <= 0 ||
-                        wins < 0 || wins > matches || kills < 0) {
-                    System.out.println("Invalid values at line " + (i + 1));
+                if (name.isBlank() ||
+                        matches <= 0 ||
+                        wins < 0 ||
+                        wins > matches ||
+                        kills < 0) {
+
+                    System.out.println(
+                            "Invalid values at line " + (i + 1)
+                    );
                     continue;
                 }
 
-                if (!seen.add(name.toLowerCase())) {
-                    System.out.println("Duplicate player skipped: " + name);
+                if (!seen.add(name.toLowerCase(Locale.ROOT))) {
+                    System.out.println(
+                            "Duplicate player skipped: " + name
+                    );
                     continue;
                 }
 
-                players.add(new Player(name, matches, wins, kills));
+                players.add(
+                        new Player(name, matches, wins, kills)
+                );
 
             } catch (NumberFormatException e) {
-                System.out.println("Invalid numeric data at line " + (i + 1));
+                System.out.println(
+                        "Invalid numeric data at line " + (i + 1)
+                );
             }
         }
 
@@ -140,7 +170,11 @@ public class App {
                 alerts.add(
                         "Review " + p.name +
                         ": unusually high kills per match (" +
-                        String.format("%.2f", p.killsPerMatch()) +
+                        String.format(
+                                Locale.US,
+                                "%.2f",
+                                p.killsPerMatch()
+                        ) +
                         "). Manual review required."
                 );
             }
@@ -155,22 +189,29 @@ public class App {
 
         StringBuilder message = new StringBuilder();
 
-        message.append("**GAMING ANALYTICS UPDATE**\n");
+        message.append("🎮 **GAMING ANALYTICS UPDATE**\n\n");
 
-        message.append("Top Player: **")
+        message.append("🏆 Top Player: **")
                 .append(ranked.get(0).name)
                 .append("**\n\n");
 
-        message.append("**PLAYER LEADERBOARD**\n");
+        message.append("📊 **PLAYER LEADERBOARD**\n");
 
         for (int i = 0; i < Math.min(3, ranked.size()); i++) {
+
+            Player p = ranked.get(i);
+
             message.append(i + 1)
-                    .append(". ")
-                    .append(ranked.get(i).name)
+                    .append(". **")
+                    .append(p.name)
+                    .append("** | Win Rate: ")
+                    .append(String.format(Locale.US, "%.2f%%", p.winRate()))
+                    .append(" | Kills/Match: ")
+                    .append(String.format(Locale.US, "%.2f", p.killsPerMatch()))
                     .append("\n");
         }
 
-        message.append("\n**SUSPICIOUS ACTIVITY**\n");
+        message.append("\n⚠️ **SUSPICIOUS ACTIVITY**\n");
 
         if (alerts.isEmpty()) {
             message.append("No unusual activity detected.");
@@ -191,7 +232,9 @@ public class App {
         String escaped = message
                 .replace("\\", "\\\\")
                 .replace("\"", "\\\"")
-                .replace("\n", "\\n");
+                .replace("\n", "\\n")
+                .replace("\r", "\\r")
+                .replace("\t", "\\t");
 
         String body = "{\"content\":\"" + escaped + "\"}";
 
@@ -202,7 +245,7 @@ public class App {
                 .build();
 
         HttpResponse<String> response =
-                HttpClient.newHttpClient().send(
+                HTTP_CLIENT.send(
                         request,
                         HttpResponse.BodyHandlers.ofString()
                 );
@@ -210,14 +253,22 @@ public class App {
         if (response.statusCode() >= 200 &&
                 response.statusCode() < 300) {
 
-            System.out.println("Discord notification sent!");
+            System.out.println(
+                    "Discord notification sent successfully!"
+            );
 
         } else {
-            System.out.println("Discord notification failed! Status: " + response.statusCode());
+            System.out.println(
+                    "Discord notification failed! HTTP Status: " +
+                    response.statusCode()
+            );
+
+            System.out.println("Discord response: " + response.body());
         }
     }
 
     static class Player {
+
         String name;
         int matches;
         int wins;
@@ -239,7 +290,8 @@ public class App {
         }
 
         double score() {
-            return winRate() * 0.6 + killsPerMatch() * 0.4;
+            return winRate() * 0.6 +
+                    killsPerMatch() * 0.4;
         }
     }
 }
